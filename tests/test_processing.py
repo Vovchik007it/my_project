@@ -2,6 +2,14 @@ import pytest
 
 from src.processing import filter_by_state, sort_by_date
 
+@pytest.fixture
+def date_case() -> tuple[str, str]:
+    return "2024-03-11T02:26:18.671407", "11.03.2026"
+
+@pytest.fixture
+def invalid_dates() -> list[str]:
+    return ["не дата", "2026-13-40"]
+
 operations = [
     {"state": "EXECUTED", "date": "2026-08-01"},
     {"state": "CANCELED", "date": "2026-08-03"},
