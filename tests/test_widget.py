@@ -2,13 +2,16 @@ import pytest
 
 from src.widget import get_date, mask_account_card
 
+
 @pytest.fixture
 def date_case() -> tuple[str, str]:
     return "2024-03-11T02:26:18.671407", "11.03.2024"
 
+
 @pytest.fixture
 def invalid_dates() -> list[str]:
     return ["не дата", "2024-13-40"]
+
 
 @pytest.mark.parametrize(
     ("value", "expected"),
