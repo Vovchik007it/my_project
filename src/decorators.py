@@ -1,40 +1,34 @@
-from functools import wraps
-from typing import Callable, ParamSpec, TypeVar
+import functools
+from typing import Any, Callable, Optional, TypeVar
 
-P = ParamSpec("P")
-R = TypeVar("R")
+F = TypeVar("F", bound=Callable[..., Any])
 
 
-def log(
-    filename: str | None = None,
-) -> Callable[[Callable[P, R]], Callable[P, R]]:
-    """Создать декоратор, записывающий результат или ошибку вызова функции."""
+def log(filename: Optional[str] = None) -> Callable[[F], F]:
+    """Декоратор логирует результат выполнения функции: ok или error с входными параметрами."""
 
-    def decorator(func: Callable[P, R]) -> Callable[P, R]:
-        """Оборачивает функцию логированием."""
-
-        @wraps(func)
-        def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
-            """Запускает функцию и записывает результат или ошибку."""
+    def decorator(func: F) -> F:
+        @functools.wraps(func)
+        def wrapper(*args: Any, **kwargs: Any) -> Any:
             try:
                 result = func(*args, **kwargs)
-            except Exception as error:
-                message = f"{func.__name__} error: {error}. " f"Inputs: {args}, {kwargs}"
-                _write_log(message, filename)
+            except Exception as e:
+                message = f"{func.__name__} error: {type(e).__name__}. " f"Inputs: {args}, {kwargs}"
+                if filename:
+                    with open(filename, "a", encoding="utf-8") as f:
+                        f.write(message + "\n")
+                else:
+                    print(message)
                 raise
+            else:
+                message = f"{func.__name__} ok"
+                if filename:
+                    with open(filename, "a", encoding="utf-8") as f:
+                        f.write(message + "\n")
+                else:
+                    print(message)
+                return result
 
-            _write_log(f"{func.__name__} ok", filename)
-            return result
-
-        return wrapper
+        return wrapper  # type: ignore[return-value]
 
     return decorator
-
-
-def _write_log(message: str, filename: str | None) -> None:
-    """Записать сообщение в файл или вывести его в консоль."""
-    if filename:
-        with open(filename, "a", encoding="utf-8") as file:
-            file.write(message + "\n")
-    else:
-        print(message)
