@@ -1,71 +1,51 @@
-from pathlib import Path
-
-from _pytest.capture import CaptureFixture
+import pytest
 
 from src.decorators import log
 
 
-def test_success_to_console(capsys: CaptureFixture[str]) -> None:
-    """Проверить логирование успешного вызова в консоль."""
+@log()
+def add(a: int, b: int) -> int:
+    return a + b
 
-    @log()
-    def add(x: int, y: int) -> int:
-        """Сложить два числа."""
-        return x + y
 
-    assert add(1, 2) == 3
+@log()
+def fail(x: int) -> None:
+    raise ValueError("bad value")
+
+
+def test_success_stdout(capsys: pytest.CaptureFixture[str]) -> None:
+    assert add(2, 3) == 5
     assert capsys.readouterr().out == "add ok\n"
 
 
-def test_success_to_file(tmp_path: Path) -> None:
-    """Проверить логирование успешного вызова в файл."""
-    filename = tmp_path / "mylog.txt"
-
-    @log(filename=str(filename))
-    def greet() -> str:
-        """Вернуть приветствие."""
-        return "hello"
-
-    assert greet() == "hello"
-    assert filename.read_text(encoding="utf-8") == "greet ok\n"
+def test_error_stdout(capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(ValueError):
+        fail(42)
+    out = capsys.readouterr().out
+    assert "fail error: ValueError." in out
+    assert "Inputs: (42,), {}" in out
 
 
-def test_error_to_console(capsys: CaptureFixture[str]) -> None:
-    """Проверить, что ошибка логируется и повторно выбрасывается."""
+def test_success_file(tmp_path: pytest.TempPathFactory) -> None:
+    path = tmp_path / "log.txt"
 
-    @log()
-    def fail(value: int) -> None:
-        """Вызвать ошибку."""
-        raise ValueError("bad value")
+    @log(str(path))
+    def mul(a: int, b: int) -> int:
+        return a * b
 
-    try:
-        fail(5)
-    except ValueError:
-        pass
-    else:
-        raise AssertionError("Ожидалась ошибка ValueError")
-
-    output = capsys.readouterr().out
-    assert "fail error: bad value" in output
-    assert "Inputs: (5,), {}" in output
+    assert mul(2, 4) == 8
+    assert path.read_text(encoding="utf-8") == "mul ok\n"
 
 
-def test_error_to_file(tmp_path: Path) -> None:
-    """Проверить логирование ошибки в файл."""
-    filename = tmp_path / "errors.txt"
+def test_error_file(tmp_path: pytest.TempPathFactory) -> None:
+    path = tmp_path / "log.txt"
 
-    @log(filename=str(filename))
-    def fail() -> None:
-        """Вызвать ошибку."""
-        raise RuntimeError("failure")
+    @log(str(path))
+    def boom(a: int, b: int) -> None:
+        raise KeyError("missing")
 
-    try:
-        fail()
-    except RuntimeError:
-        pass
-    else:
-        raise AssertionError("Ожидалась ошибка RuntimeError")
-
-    output = filename.read_text(encoding="utf-8")
-    assert "fail error: failure" in output
-    assert "Inputs: (), {}" in output
+    with pytest.raises(KeyError):
+        boom(1, b=2)
+    content = path.read_text(encoding="utf-8")
+    assert "boom error: KeyError." in content
+    assert "Inputs: (1,), {'b': 2}" in content
